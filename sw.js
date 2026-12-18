@@ -1,7 +1,7 @@
 /* 5 Cards — service worker.
    Network first, so a new deploy is always picked up straight away. If the network is slow or
    offline (for example while a free server wakes up), the saved copy opens instantly instead. */
-const CACHE = 'five-cards-v3';
+const CACHE = 'five-cards-v4';
 const SHELL = ['/', 'index.html', 'style.css', 'config.js', 'engine.js', 'bot.js', 'room.js', 'audio.js',
   'voice.js', 'stats.js', 'net.js', 'ui.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const SLOW_MS = 3500;

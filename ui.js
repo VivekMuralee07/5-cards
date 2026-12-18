@@ -26,7 +26,7 @@
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const S = {
-    name: store.get('name', ''),
+    name: store.get('name', '') || ('Player ' + (1000 + Math.floor(Math.random() * 9000))),
     avatar: store.get('avatar', Math.floor(Math.random() * AVATARS.length)),
     key: sstore.get('key', null),
     session: null, view: null, selected: new Set(),
@@ -84,6 +84,8 @@
     setTimeout(() => t.remove(), 3000);
   }
   const me = v => v.players[v.me];
+  // The SHOOK coin only pulses when the hand is low enough that calling it is a real option.
+  const SHOOK_HINT = 10;
   const isMyTurn = v => v.phase === 'playing' && v.turn === v.me;
   const amHost = v => v.myId === v.hostId;
   const shareLink = code => location.origin + location.pathname + '?room=' + code;
@@ -121,6 +123,7 @@
         </div>
       </section>
     </main>`;
+    const on = $('.avbtn.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
     if (prefillCode) $('#name').focus();
   }
 
@@ -200,10 +203,16 @@
   // ---------- lobby ----------
   function renderLobby(v) {
     const host = amHost(v);
+    const full = v.players.length >= 5;
     const seats = [];
     for (let i = 0; i < 5; i++) {
       const p = v.players[i];
-      if (!p) { seats.push(`<li class="seat-row empty"><span class="av ghost" aria-hidden="true">+</span><span>Open seat</span></li>`); continue; }
+      if (!p) {
+        seats.push(host && !full
+          ? `<li class="seat-row empty tap" role="button" tabindex="0" data-act="addBot" data-level="medium" aria-label="Add a medium bot to this seat"><span class="av ghost" aria-hidden="true">+</span><span>Open seat</span><span class="addhint">Tap to add a bot</span></li>`
+          : `<li class="seat-row empty"><span class="av ghost" aria-hidden="true">+</span><span>Open seat</span></li>`);
+        continue;
+      }
       const tags = [];
       if (p.id === v.hostId) tags.push('Host');
       if (p.id === v.myId) tags.push('You');
@@ -219,7 +228,6 @@
         ${host && p.id !== v.myId ? `<button class="x" data-act="remove" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">✕</button>` : ''}
       </li>`);
     }
-    const full = v.players.length >= 5;
     app.innerHTML = `
     <main class="lobby">
       ${topbar(v, false)}
@@ -298,16 +306,16 @@
         <div class="center">
           <button class="pile deck ${myTurn && sel ? 'ready' : ''}" id="deck" data-act="take" data-src="deck" aria-label="Take from the deck, ${v.deckCount} cards left">
             <span class="stack">${cardHTML(null)}${cardHTML(null)}${cardHTML(null)}</span>
-            <span class="pile-label">Deck · ${v.deckCount}</span>
+            <span class="pile-label">${myTurn && sel ? 'Take from deck' : `Deck · ${v.deckCount}`}</span>
           </button>
           <button class="pile open ${myTurn && sel ? 'ready' : ''}" id="open" data-act="take" data-src="discard" aria-label="Take the open card${v.discard.length ? ', ' + esc(FC.cardLabel(v.discard[v.discard.length - 1])) : ''}">
             <span class="stack">${discard}</span>
-            <span class="pile-label">Open card</span>
+            <span class="pile-label">${myTurn && sel ? 'Take open card' : 'Open card'}</span>
           </button>
         </div>
         <p class="ticker" role="status">${esc(lastLog)}</p>
       </section>
-      <section class="mine ${myTurn ? 'myturn' : ''}">
+      <section class="mine ${myTurn ? 'myturn' : ''} ${myTurn && sel ? 'taking' : ''}">
         <div class="me-info">
           ${avatarHTML(mine.avatar, '', v.myId)}
           <span class="nm">${esc(mine.name)}</span>
@@ -325,7 +333,7 @@
         </div>
         <div class="controls">
           <p class="status">${status}</p>
-          <button class="shook" data-act="shook" ${myTurn ? '' : 'disabled'} aria-label="Call SHOOK">SHOOK</button>
+          <button class="shook ${myTurn && !sel && total <= SHOOK_HINT ? 'hot' : 'quiet'}" data-act="shook" ${myTurn ? '' : 'disabled'} aria-label="Call SHOOK">SHOOK</button>
         </div>
       </section>
     </main>${modalHTML(v)}`;
@@ -684,7 +692,7 @@
     if (el.dataset.act === 'botLevel') S.session.send({ t: 'botLevel', id: el.dataset.id, difficulty: el.value });
   });
   app.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card[data-act]')) { e.preventDefault(); act(e.target, e); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card[data-act], .seat-row[data-act]')) { e.preventDefault(); act(e.target, e); }
     if (e.key === 'Enter' && e.target.id === 'code') begin('join');
     if (e.key === 'Escape' && S.modal && S.modal.type !== 'gone') { S.modal = null; if (S.view && S.session) render(S.view); else { const o = $('.overlay'); o && o.remove(); } }
   });
